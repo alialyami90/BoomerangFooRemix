@@ -16,6 +16,19 @@ namespace BoomerangFoo.Patches
         public static event Action<Player> OnPostSpawnIn;
         public static void InvokePostSpawnIn(Player player) { OnPostSpawnIn?.Invoke(player); }
 
+        // After everything else at spawn: game modes' OnPostSpawnIn and the starting powers
+        public static event Action<Player> OnLateSpawnIn;
+        public static void InvokeLateSpawnIn(Player player) { OnLateSpawnIn?.Invoke(player); }
+
+        public static event Action<Player> OnPostClearPowerups;
+        public static void InvokePostClearPowerups(Player player) { OnPostClearPowerups?.Invoke(player); }
+
+        // When set and true, Player.StartPowerup is skipped for that player and powerup
+        public static Func<Player, PowerupType, bool> BlockStartPowerup;
+
+        // When set and true, the player ignores that pickup collider (it stays where it is)
+        public static Func<Player, Collider2D, bool> IgnorePickup;
+
         public static event Action<Player> OnPreInit;
         public static void InvokePreInit(Player player) { OnPreInit?.Invoke(player); }
 
@@ -91,6 +104,7 @@ namespace BoomerangFoo.Patches
                     __instance.StartPowerup(i);
                 });
             }
+            PatchPlayer.InvokeLateSpawnIn(__instance);
         }
     }
 
@@ -218,11 +232,15 @@ namespace BoomerangFoo.Patches
     {
         private static bool? canCatchTeammates = null;
 
-        static void Prefix(Player __instance, Collider2D collider)
+        static bool Prefix(Player __instance, Collider2D collider)
         {
+            if (PatchPlayer.IgnorePickup != null && PatchPlayer.IgnorePickup(__instance, collider))
+            {
+                return false;
+            }
             if (!collider.CompareTag("Disc"))
             {
-                return;
+                return true;
             }
             Disc disc = collider.GetComponent<Disc>();
             if (disc.IsGoldenDisc)
@@ -230,6 +248,7 @@ namespace BoomerangFoo.Patches
                 canCatchTeammates = Singleton<SettingsManager>.Instance.MatchSettings.canCatchTeammatesDiscs;
                 Singleton<SettingsManager>.Instance.MatchSettings.canCatchTeammatesDiscs = true;
             }
+            return true;
         }
 
         static void Postfix(Player __instance)
@@ -326,13 +345,17 @@ namespace BoomerangFoo.Patches
     [HarmonyPatch(typeof(Player), nameof(Player.StartPowerup))]
     class PlayerStartPowerupPatch
     {
-        static void Prefix(Player __instance, PowerupType newPowerup)
+        static bool Prefix(Player __instance, PowerupType newPowerup, ref bool __state)
         {
+            __state = PatchPlayer.BlockStartPowerup != null && PatchPlayer.BlockStartPowerup(__instance, newPowerup);
+            if (__state) return false;
             PatchPlayer.InvokePreStartPowerup(__instance, newPowerup);
+            return true;
         }
 
-        static void Postfix(Player __instance, PowerupType newPowerup)
+        static void Postfix(Player __instance, PowerupType newPowerup, bool __state)
         {
+            if (__state) return;
             PatchPlayer.InvokePostStartPowerup(__instance, newPowerup);
         }
     }
@@ -343,6 +366,11 @@ namespace BoomerangFoo.Patches
         static void Prefix(Player __instance)
         {
             PowerupManager.InvokeRemovePowerup(__instance, __instance.powerupHistory, PowerupType.None);
+        }
+
+        static void Postfix(Player __instance)
+        {
+            PatchPlayer.InvokePostClearPowerups(__instance);
         }
     }
 }
