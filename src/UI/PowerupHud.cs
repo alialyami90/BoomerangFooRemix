@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BoomerangFoo.Controls;
 using BoomerangFoo.GameModes;
 using BoomerangFoo.Patches;
 using I2.Loc;
@@ -20,6 +21,9 @@ namespace BoomerangFoo.UI
         private const float BadgeSize = 64f;
         private const float IconSize = 56f;
         private const float Gap = 8f;
+        private const float LockTagWidth = 120f;
+        private const float LockTagHeight = 40f;
+        private static readonly Color LockTagColor = new Color32(255, 196, 40, 255);
 
         // P1 top-left, P2 top-right, P3 bottom-left, P4 bottom-right
         private static readonly Vector2[] Corners = [new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(1f, 0f)];
@@ -30,6 +34,7 @@ namespace BoomerangFoo.UI
             public bool built = false;
             public int playerId = -1;
             public PowerupType shown = PowerupType.None;
+            public bool locked = false;
         }
 
         private static readonly Dictionary<PowerupType, Sprite> icons = [];
@@ -128,7 +133,7 @@ namespace BoomerangFoo.UI
 
                 Player player = humans[corner];
                 panel.root.gameObject.SetActive(true);
-                if (!panel.built || panel.playerId != player.playerID || panel.shown != player.activePowerup)
+                if (!panel.built || panel.playerId != player.playerID || panel.shown != player.activePowerup || panel.locked != PowerupLock.IsLocked(player))
                 {
                     Rebuild(panel, corner, player);
                 }
@@ -198,10 +203,13 @@ namespace BoomerangFoo.UI
                 CreateIcon(panel.root, corner, x, powerup);
                 x += IconSize + Gap;
             }
+            bool locked = PowerupLock.IsLocked(player);
+            if (locked) CreateLockTag(panel.root, corner, x);
 
             panel.built = true;
             panel.playerId = player.playerID;
             panel.shown = player.activePowerup;
+            panel.locked = locked;
         }
 
         // Current powerups in the order they were collected (newest last)
@@ -230,6 +238,12 @@ namespace BoomerangFoo.UI
         // A square slot in the panel's row, x measured from the corner inward
         private static RectTransform CreateSlot(RectTransform parent, int corner, float x, float size, string name)
         {
+            return CreateSlot(parent, corner, x, size, size, name);
+        }
+
+        // A slot in the panel's row, vertically centred on the badge
+        private static RectTransform CreateSlot(RectTransform parent, int corner, float x, float width, float height, string name)
+        {
             Vector2 anchor = Corners[corner];
             var slot = new GameObject(name, typeof(RectTransform));
             var rect = (RectTransform)slot.transform;
@@ -237,8 +251,8 @@ namespace BoomerangFoo.UI
             rect.anchorMin = anchor;
             rect.anchorMax = anchor;
             rect.pivot = anchor;
-            rect.sizeDelta = new Vector2(size, size);
-            float inset = (BadgeSize - size) / 2f;
+            rect.sizeDelta = new Vector2(width, height);
+            float inset = (BadgeSize - height) / 2f;
             rect.anchoredPosition = new Vector2(anchor.x == 0f ? x : -x, anchor.y == 0f ? inset : -inset);
             return rect;
         }
@@ -296,6 +310,25 @@ namespace BoomerangFoo.UI
                 return;
             }
             CreateText(slot, PowerupName(powerup), Color.white);
+        }
+
+        // A gold LOCKED tag after the icons while the player's powerups are locked
+        private static void CreateLockTag(RectTransform parent, int corner, float x)
+        {
+            RectTransform slot = CreateSlot(parent, corner, x, LockTagWidth, LockTagHeight, "Locked");
+            var background = slot.gameObject.AddComponent<Image>();
+            background.color = LockTagColor;
+            background.raycastTarget = false;
+
+            var labelObject = new GameObject("Label", typeof(RectTransform));
+            var label = (RectTransform)labelObject.transform;
+            label.SetParent(slot, false);
+            label.anchorMin = Vector2.zero;
+            label.anchorMax = Vector2.one;
+            label.offsetMin = new Vector2(6f, 2f);
+            label.offsetMax = new Vector2(-6f, -2f);
+            string text = LocalizationManager.GetTranslation("PowerupLockedTag");
+            CreateText(label, string.IsNullOrEmpty(text) ? "LOCKED" : text, Color.white);
         }
 
         private static void CreateText(RectTransform slot, string text, Color color)

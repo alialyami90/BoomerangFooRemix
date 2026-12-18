@@ -849,6 +849,12 @@
       "English": "Show each human player's powerups in a screen corner"
     }
   },
+  "PowerupLockedTag": {
+    "description": "Tag in the corner powerup display while a player's powerups are locked.",
+    "translations": {
+      "English": "LOCKED"
+    }
+  },
   "MatchStatsTeams": {
     "description": "Round end stats table title for the team totals.",
     "translations": {

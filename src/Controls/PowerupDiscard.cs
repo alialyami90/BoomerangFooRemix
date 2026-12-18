@@ -34,7 +34,14 @@ namespace BoomerangFoo.Controls
                 foreach (Player player in humans)
                 {
                     if (player.actorState == Actor.ActorState.Dead) continue;
-                    if (DiscardPressed(player, humans.Count)) Discard(player);
+                    if (!DiscardPressed(player, humans.Count)) continue;
+                    // A locked set can't change, so discarding is off until the player unlocks
+                    if (PowerupLock.IsLocked(player))
+                    {
+                        BoomerangFoo.Logger.LogInfo($"P{player.playerID + 1} can't discard: powerups are locked");
+                        continue;
+                    }
+                    Discard(player);
                 }
             }
             catch (Exception e)
@@ -46,18 +53,24 @@ namespace BoomerangFoo.Controls
 
         private static bool DiscardPressed(Player player, int humanCount)
         {
+            return Pressed(player, humanCount, Rewired.KeyboardKeyCode.Q, KeyCode.Q, gamepad => gamepad.dPad.down.justPressed);
+        }
+
+        // Whether this human player just pressed the key on their keyboard or the D-pad direction on their controller
+        internal static bool Pressed(Player player, int humanCount, Rewired.KeyboardKeyCode key, KeyCode fallbackKey, Func<Rewired.IGamepadTemplate, bool> dPad)
+        {
             Rewired.Player input = RewiredPlayer(player);
             if (input == null)
             {
                 // Without the player's own input, the keyboard can only be told apart when there's one human
-                return humanCount == 1 && Input.GetKeyDown(KeyCode.Q);
+                return humanCount == 1 && Input.GetKeyDown(fallbackKey);
             }
 
-            if (input.controllers.hasKeyboard && input.controllers.Keyboard.GetKeyDown(Rewired.KeyboardKeyCode.Q)) return true;
+            if (input.controllers.hasKeyboard && input.controllers.Keyboard.GetKeyDown(key)) return true;
             foreach (Rewired.Joystick joystick in input.controllers.Joysticks)
             {
                 Rewired.IGamepadTemplate gamepad = joystick.GetTemplate<Rewired.IGamepadTemplate>();
-                if (gamepad != null && gamepad.dPad.down.justPressed) return true;
+                if (gamepad != null && dPad(gamepad)) return true;
             }
             return false;
         }

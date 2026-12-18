@@ -94,9 +94,18 @@ Game modes and powerups subscribe in `Hook()`/`Activate()` and unsubscribe in `U
 - Team score rows show emblems instead of faces, so in team matches the "who" cells show a coloured name (P2 or BOT) instead of a face. When cramped, the PLAYERS section drops its lowest-kill rows first.
 
 ### Powerup discard
-- `Controls/PowerupDiscard.cs`: while playing, a human player pressing D-pad down (Rewired gamepad template `dPad.down`) or Q (that player's Rewired keyboard) discards their newest powerup (last in `PowerupHud.OrderedPowerups`). It works in all modes.
+- `Controls/PowerupDiscard.cs`: while playing, a human player pressing D-pad down (Rewired gamepad template `dPad.down`) or Q (that player's Rewired keyboard) discards their newest powerup (last in `PowerupHud.OrderedPowerups`). It works in all modes, except while that player's powerups are locked.
 - It calls `ClearPowerups()` and then `StartPowerup` for the rest, so the game's own code removes the discarded effect. A kept Shield gets its remaining `shieldHitsLeft` back, or stays broken (`StopShield`) if it was already used up.
 - The player's `Rewired.Player` is found by reflection: a field on `Player`, then on `Player.playerInput`, then `ReInput.players.GetPlayer(playerID)`. Which one was used is logged once.
+
+### Powerup lock
+- `Controls/PowerupLock.cs`: while playing, a human player pressing D-pad right (`dPad.right`) or E toggles a lock on their current powerups (snapshot of `PowerupHud.OrderedPowerups`, keyed by playerID). Input goes through `PowerupDiscard.Pressed`, the same lookup the discard uses. Locks last until toggled off and are cleared on `OnPreStartMatch`.
+- While locked:
+  - `PatchPlayer.IgnorePickup` makes `Player.OnPickupColliderTriggered` skip colliders with a game `Powerup` component, so the pickup stays on the map. It's not confirmed that pickups go through that method; the next layer catches them anyway.
+  - `PatchPlayer.BlockStartPowerup` skips `Player.StartPowerup`, so pickups, kill rewards and mode grants can't add a powerup or push one out.
+  - Discard is off.
+- `PatchPlayer.OnLateSpawnIn` (end of the `SpawnIn` postfix, after modes' `OnPostSpawnIn` and starting powers) restores the locked set at each spawn, so Russian Roulette's roll or a round reset can't change it. Powerups still get used up mid-round (shield, decoy). If something else calls `ClearPowerups` on a locked player mid-round (`PatchPlayer.OnPostClearPowerups`, e.g. Juggernaut changing hands), the set is restored on the next frame while playing. `GameManager.SpawnPlayer` calls `Player.GetReady` before `SpawnIn`, so Juggernaut's GetReady clear happens before the spawn restore.
+- The corner HUD shows a gold LOCKED tag (term `PowerupLockedTag`) after the icons, so it only shows when the `powerupHud` setting is on.
 
 ### Character faces
 - `UI/CharacterFaces.Get(player)` returns `player.character.scoresSpriteIdle`, the face the score screen uses, read by reflection; `lobbySpriteIdle` is the fallback. It works for humans and bots in every mode.

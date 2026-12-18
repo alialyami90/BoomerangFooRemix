@@ -42,6 +42,7 @@ public class BoomerangFoo : BaseUnityPlugin
 
         PowerupHud.Activate();
         PowerupDiscard.Activate();
+        PowerupLock.Activate();
         SpawnSeparation.Activate();
         MatchStats.Activate();
 

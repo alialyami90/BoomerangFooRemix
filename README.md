@@ -62,6 +62,7 @@ The simplest way to disable the mod is to remove `Bepinex/plugins/BoomerangFoo/B
 3. Impossible bot difficulty: unlock the secret difficulty level buried in the game's code.
 4. UI changes: change gamemodes and settings in-game.
 6. Discard powerup: press D-pad down (or Q on the keyboard) to throw away the powerup you picked up most recently.
+7. Lock powerups: press D-pad right (or E on the keyboard) to lock in the powerups you have. While locked you don't pick up powerups (they stay on the map), nothing pushes yours out, discarding is off, and each new round starts with your locked set. A gold LOCKED tag shows in your corner of the powerup display. Press it again to unlock.
 7. Match stats: kills, deaths and more after every round and on the winners screen.
 5. Powerup display: each human player's current powerups are shown in a corner of the screen (P1 top-left, P2 top-right, P3 bottom-left, P4 bottom-right). Can be turned off in Modifiers.
 
